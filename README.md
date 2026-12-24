@@ -10,7 +10,7 @@
   <img alt="Status" src="https://img.shields.io/badge/status-research-blue">
 </p>
 
-A ResNet-18 classifier is paired with two uncertainty signals — softmax confidence and diffusion reconstruction variance — and each image is either auto-accepted or deferred to a human expert based on thresholds calibrated for a target coverage. The repository is deliberately built around a clean result *and* a clean negative result: the deferral pipeline reaches **99.1% accuracy on accepted cases at 81.5% coverage**, while a controlled ablation shows the diffusion signal is the *weakest* of four uncertainty methods for error detection because the prior is out of domain. Both findings are reported in full.
+A ResNet-18 classifier is paired with two uncertainty signals — softmax confidence and diffusion reconstruction variance — and each image is either auto-accepted or deferred to a human expert based on thresholds calibrated for a target coverage. The repository is deliberately built around a clean result *and* a clean negative result: the deferral pipeline reaches **99.1% accuracy on accepted cases at 81.5% coverage**, while a controlled ablation shows the diffusion signal is the *weakest* of four uncertainty methods for error detection in this experiment using an out-of-domain prior. Both findings are reported in full.
 
 ---
 
@@ -42,7 +42,7 @@ Input image
 ```
 
 1. **Baseline classifier.** ResNet-18 with ImageNet transfer learning, trained with OneCycleLR, label smoothing, and gradient clipping.
-2. **Diffusion reconstruction uncertainty.** A pretrained DDPM adds noise to an input at a fixed level and denoises it several times; the per-pixel variance across Monte Carlo reconstructions is the uncertainty score. High variance means the prior finds the image hard to reconstruct.
+2. **Diffusion reconstruction uncertainty.** A pretrained DDPM adds noise to an input at a fixed level and denoises it several times; the per-pixel variance across Monte Carlo reconstructions is the uncertainty score. High variance measures instability across reconstructions; it is not itself a validated image-quality measure.
 3. **Quality gate.** An image is deferred when confidence is below `tau_c` *or* reconstruction variance is above `tau_u`. Both thresholds are chosen by grid search on the validation set to maximize accuracy on accepted cases at a target coverage (default 85%).
 
 ---
@@ -74,7 +74,7 @@ Input image
 
 ![Uncertainty comparison](assets/uncertainty_comparison.png)
 
-The diffusion reconstruction variance sits near chance (0.5) for separating correct from incorrect predictions, and is the weakest of the four signals. The deferral gains above are therefore driven almost entirely by the softmax-confidence threshold, not by the diffusion component. This is stated plainly rather than hidden, because the ablation is right there in the notebook and a credible repo should own it.
+The diffusion reconstruction variance sits near chance (0.5) for separating correct from incorrect predictions, and is the weakest of the four signals. The comparison suggests that softmax confidence contributes substantially to the deferral gains; it does not establish a causal decomposition of the combined gate. This is stated plainly rather than hidden, because the ablation is right there in the notebook and a credible repo should own it.
 
 ### Per-class deferral
 
@@ -92,7 +92,7 @@ Under the stated assumptions (expert 30 s/image, model 0.5 s/image, expert accur
 
 ## Key Finding / Main Limitation
 
-The diffusion prior here is `google/ddpm-celebahq-256`, a face-generation model standing in for a fetal-ultrasound model that was not available. Reconstruction variance under an **out-of-domain prior** does not encode a meaningful in-domain quality signal, which explains both the near-chance error-detection AUC and the failed out-of-distribution detection (corruption-detection AUCs at or below 0.5 across Gaussian noise, blur, low contrast, random, and inverted inputs). The takeaway is specific and useful: reconstruction-based uncertainty needs a *domain-trained* diffusion model; with an off-domain prior, plain softmax confidence and a cheap augmentation ensemble dominate. Training or fine-tuning a fetal-US diffusion model is the single clearest next step.
+The diffusion prior here is `google/ddpm-celebahq-256`, a face-generation model standing in for a fetal-ultrasound model that was not available. In this experiment, reconstruction variance under an **out-of-domain prior** did not reliably identify errors. Domain mismatch is a plausible explanation for the near-chance error-detection AUC and the failed out-of-distribution detection (corruption-detection AUCs at or below 0.5 across Gaussian noise, blur, low contrast, random, and inverted inputs). The takeaway is specific and useful: a domain-trained diffusion model is worth testing; with this off-domain prior, plain softmax confidence and an augmentation ensemble performed better. Training or fine-tuning a fetal-US diffusion model is the single clearest next step.
 
 ---
 
@@ -127,7 +127,7 @@ The notebook is the readable, output-carrying artifact; `src/` mirrors it as an 
 
 ## Dataset
 
-[FETAL_PLANES_DB](https://zenodo.org/records/3904280) (Burgos-Artizzu et al., 2020): 12,400 ultrasound images across six classes. The split is **patient-stratified** (~72.8% train / 13.4% val / 13.8% test) to prevent images from the same patient leaking across splits. The archive (~2.5 GB) is downloaded from Zenodo at runtime and is not committed to the repository.
+[FETAL_PLANES_DB](https://zenodo.org/records/3904280) (Burgos-Artizzu et al., 2020): 12,400 ultrasound images across six classes. The reported split groups images by patient (~72.8% train / 13.4% val / 13.8% test). The reusable loader falls back to image-level stratification if `Patient_num` is absent; verify disjoint patient sets before interpreting a rerun as patient-level validation. The historical loader substitutes random noise for unreadable images; verify image integrity before evaluating a new run. The archive (~2.5 GB) is downloaded from Zenodo at runtime and is not committed to the repository.
 
 ---
 
@@ -168,7 +168,7 @@ A global seed (42) is set for Python, NumPy, and PyTorch. Diffusion sampling rem
 
 ## Roadmap
 
-- Train or fine-tune a **fetal-ultrasound diffusion model** and re-run the comparison — the experiment that would make reconstruction uncertainty competitive.
+- Train or fine-tune a **fetal-ultrasound diffusion model** and re-run the comparison — an experiment to test whether domain adaptation improves reconstruction uncertainty.
 - Add **temperature scaling** so the confidence signal is calibrated before thresholds are derived.
 - Report **risk-coverage curves with confidence intervals** rather than point estimates.
 - Add unit tests and a small CI workflow (lint + import check).
