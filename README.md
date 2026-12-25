@@ -10,6 +10,8 @@
   <img alt="Status" src="https://img.shields.io/badge/status-research-blue">
 </p>
 
+Fetal ultrasound standard-plane recognition is an important step in obtaining the anatomical views used for prenatal screening and biometric measurements. In a clinical workflow, however, the consequences of an incorrect automated label depend on whether the system can recognize when it needs human review, not merely on its average classification accuracy. This motivates **selective prediction**, where the model can abstain rather than make a potentially unreliable prediction. This study investigates whether generative diffusion models provide useful uncertainty information beyond conventional classifier confidence, and evaluates the trade-off between automated coverage, accuracy on accepted images, and simulated expert workload. Its broader relevance is to trustworthy biomedical image analysis: uncertainty estimates should be tested against actual prediction errors and their intended downstream use before they inform human–AI decisions.
+
 A ResNet-18 classifier is paired with two uncertainty signals — softmax confidence and diffusion reconstruction variance — and each image is either auto-accepted or deferred to a human expert based on thresholds calibrated for a target coverage. The repository is deliberately built around a clean result *and* a clean negative result: the deferral pipeline reaches **99.1% accuracy on accepted cases at 81.5% coverage**, while a controlled ablation shows the diffusion signal is the *weakest* of four uncertainty methods for error detection in this experiment using an out-of-domain prior. Both findings are reported in full.
 
 ---
